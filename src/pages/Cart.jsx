@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { ShoppingBag, ArrowRight, Flame, Plus, Trash2, Minus, X, Send, Leaf, Star, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
-
-
+// --- NAYA ADD KIYA (Step 1) ---
+import CheckoutModal from '../Components/Cart/CheckoutModal';
 
 const RECOMMENDED_PRODUCTS = [
   { id: 1, name: "Vermicompost Organic", price: 179, originalPrice: 200, discount: "11%", sold: "1088+", rating: 4.8, sizes: ["4", "6", "8", "10"], desc: "Pure organic vermicompost for explosive plant growth." },
@@ -23,7 +23,12 @@ const RECOMMENDED_PRODUCTS = [
 ];
 
 const Cart = ({ cartItems, setCartItems, addToCart }) => {
-  // Fix: Handle Quantity Update consistently
+  // --- NAYA ADD KIYA (Step 2) ---
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  // Clear Cart function (Order hone ke baad cart khali karne ke liye)
+  const clearCart = () => setCartItems([]);
+
   const updateQty = (id, delta) => {
     setCartItems(prev => prev.map(item => 
       (item.cartId === id || item.id === id) 
@@ -32,7 +37,6 @@ const Cart = ({ cartItems, setCartItems, addToCart }) => {
     ));
   };
 
-  // Fix: Handle Remove consistently
   const removeItem = (id) => {
     setCartItems(prev => prev.filter(item => (item.cartId !== id && item.id !== id)));
   };
@@ -42,11 +46,10 @@ const Cart = ({ cartItems, setCartItems, addToCart }) => {
     return acc + (p * (item.qty || 1));
   }, 0);
 
-  // Fix: Bridge between Recommended Products and App logic
   const handleAddFromRecommended = (prod) => {
     const formattedProduct = {
         ...prod,
-        cartId: prod.id, // Ensuring ID consistency
+        cartId: prod.id,
         selectedSize: prod.sizes ? prod.sizes[0] : "Standard",
         qty: 1
     };
@@ -55,6 +58,15 @@ const Cart = ({ cartItems, setCartItems, addToCart }) => {
 
   return (
     <main className="min-h-screen bg-neutral-50 pt-32 pb-20 px-4 md:px-10 font-sans">
+      {/* --- NAYA ADD KIYA (Step 3: Modal Component) --- */}
+      <CheckoutModal 
+        isOpen={isModalOpen} 
+        onClose={() => setIsModalOpen(false)} 
+        cartItems={cartItems} 
+        totalAmount={totalAmount} 
+        clearCart={clearCart} 
+      />
+
       <div className="max-w-7xl mx-auto">
         
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
@@ -87,7 +99,7 @@ const Cart = ({ cartItems, setCartItems, addToCart }) => {
               <div className="space-y-4">
                 {cartItems.map((item) => {
                   const p = Number(item.price || item.current || 0);
-                  const itemId = item.cartId || item.id; // Using cartId if available
+                  const itemId = item.cartId || item.id;
                   return (
                     <div key={itemId} className="group bg-white p-5 md:p-7 rounded-[2.5rem] flex flex-col sm:flex-row items-center justify-between gap-6 shadow-sm border border-transparent hover:border-green-200 hover:shadow-xl transition-all duration-500">
                       <div className="flex items-center gap-6 w-full">
@@ -167,7 +179,12 @@ const Cart = ({ cartItems, setCartItems, addToCart }) => {
                     </div>
                 </div>
 
-                <button className="w-full bg-green-600 hover:bg-white hover:text-green-600 text-white py-6 rounded-[1.5rem] font-black uppercase tracking-[0.2em] transition-all shadow-xl flex items-center justify-center gap-4 group">
+                {/* --- MODIFIED BUTTON --- */}
+                <button 
+                  onClick={() => setIsModalOpen(true)}
+                  disabled={cartItems.length === 0}
+                  className="w-full bg-green-600 hover:bg-white hover:text-green-600 text-white py-6 rounded-[1.5rem] font-black uppercase tracking-[0.2em] transition-all shadow-xl flex items-center justify-center gap-4 group disabled:opacity-50 disabled:cursor-not-allowed"
+                >
                     Confirm Order <Send size={20} className="group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
                 </button>
 
@@ -183,7 +200,6 @@ const Cart = ({ cartItems, setCartItems, addToCart }) => {
         </div>
       </div>
     </main>
-    
   );
 };
 

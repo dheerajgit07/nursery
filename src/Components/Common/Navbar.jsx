@@ -30,19 +30,21 @@ const Navbar = ({ cartItems = [] }) => {
     }
   };
 
+  // Yahan maine "Pots" add kar diya hai
   const navLinks = [
     { name: "Plants", path: "/plants" },
     { name: "Gardening", path: "/gardening" },
     { name: "Seeds", path: "/seeds" },
     { name: "Bulbs", path: "/bulbs" },
     { name: "Planters", path: "/planters" },
+    { name: "Pots", path: "/pots" }, // <--- Naya link yahan hai
     { name: "Soil & Fertilizer", path: "/soil-fertilizer" },
     { name: "Pebbles", path: "/pebbles" },
     { name: "Accessories", path: "/accessories" },
     { name: "Gifts", path: "/gifts" },
   ];
 
-  // Animation Variants for Shop Items
+  // Animation Variants
   const containerVariants = {
     hidden: { opacity: 0, y: 20, scale: 0.95 },
     visible: { 
@@ -102,7 +104,6 @@ const Navbar = ({ cartItems = [] }) => {
                       exit="exit"
                       className="absolute top-full left-0 w-[500px] bg-white shadow-[0_20px_50px_rgba(0,0,0,0.1)] rounded-[2rem] border border-green-50 p-6 mt-1 overflow-hidden"
                     >
-                      {/* Background Decoration */}
                       <div className="absolute top-0 right-0 -mr-16 -mt-16 w-32 h-32 bg-green-50 rounded-full blur-3xl opacity-50" />
                       
                       <div className="grid grid-cols-2 gap-x-4 gap-y-1 relative z-10">
@@ -168,7 +169,7 @@ const Navbar = ({ cartItems = [] }) => {
           </div>
         </div>
 
-        {/* Mobile Menu (Ispe bhi staggered animation add kiya hai) */}
+        {/* Mobile Menu */}
         <AnimatePresence>
           {isOpen && (
             <>
@@ -211,7 +212,7 @@ const Navbar = ({ cartItems = [] }) => {
         </AnimatePresence>
       </nav>
 
-      {/* Admin Modal code remains exactly same as per your request... */}
+      {/* Admin Modal */}
       {showAdminModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center px-4">
           <div className="absolute inset-0 bg-black/40 backdrop-blur-md" onClick={() => setShowAdminModal(false)}></div>

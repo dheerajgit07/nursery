@@ -5,50 +5,31 @@ import {
   ArrowLeft, ArrowRight, Filter, CheckCircle, IndianRupee 
 } from 'lucide-react';
 
-const Planter = ({ addToCart }) => {
+// 'inventory' prop ko add kiya gaya hai jo App.jsx se database ka data layega
+const Planter = ({ addToCart, inventory }) => {
   const [selectedCategories, setSelectedCategories] = useState([]);
-  const [selectedPrices, setSelectedPrices] = useState([]); // Price state
+  const [selectedPrices, setSelectedPrices] = useState([]); 
   const [sortBy, setSortBy] = useState("Featured");
   const [notification, setNotification] = useState(null);
   const [showTopBtn, setShowTopBtn] = useState(false);
   
   const scrollRef = useRef(null);
 
-  // 1. Data Generation
-  const allPlanters = useMemo(() => {
-    const planterNames = ["Ceramic Bowl", "Terracotta Pot", "Geometric Planter", "Self-Watering Pot", "Hanging Basket", "Wooden Barrel"];
-    const materials = ["Ceramic", "Plastic", "Metal", "Terracotta"];
-    const planterImages = [
-      "https://images.pexels.com/photos/1084188/pexels-photo-1084188.jpeg?auto=compress&cs=tinysrgb&w=400",
-      "https://images.pexels.com/photos/1974508/pexels-photo-1974508.jpeg?auto=compress&cs=tinysrgb&w=400",
-      "https://images.pexels.com/photos/796628/pexels-photo-796628.jpeg?auto=compress&cs=tinysrgb&w=400",
-      "https://images.pexels.com/photos/1005058/pexels-photo-1005058.jpeg?auto=compress&cs=tinysrgb&w=400"
-    ];
-
-    return Array(24).fill(null).map((_, i) => {
-      // Different prices for testing filters
-      const prices = [299, 450, 650, 899, 1200, 1500];
-      const price = prices[i % prices.length];
-      return {
-        id: 2000 + i,
-        name: `${planterNames[i % planterNames.length]} Pro`,
-        img: planterImages[i % planterImages.length],
-        price: price,
-        oldPrice: price + 150,
-        type: materials[i % materials.length],
-        rating: (4.0 + (i % 10) * 0.1).toFixed(1),
-        discount: "15% OFF"
-      };
-    });
-  }, []);
-
-  // 2. FIXED: Filter & Sort Logic (Price Range added here)
+  // 1. FILTER & SORT LOGIC (Ab ye Database 'inventory' par kaam karega)
   const filteredPlanters = useMemo(() => {
-    return allPlanters.filter(p => {
-      // Category Filter
-      const catMatch = selectedCategories.length === 0 || selectedCategories.includes(p.type);
+    // Agar inventory load nahi hui toh khali array rakho
+    if (!inventory || !Array.isArray(inventory)) return [];
+
+    return inventory.filter(p => {
+      // Step A: Check category (Planters aur Pots dono ko allow kar rahe hain)
+      const isPlanterOrPot = p.category === "Planters" || p.category === "Pots";
       
-      // Price Range Filter Logic
+      // Step B: Sidebar Material Filter (Ceramic, Plastic, etc.)
+      // Note: Agar aapke DB mein ye field 'type' ki jagah 'material' hai, toh p.material check karein
+      const itemType = p.type || p.material; 
+      const catMatch = selectedCategories.length === 0 || selectedCategories.includes(itemType);
+      
+      // Step C: Price Range Filter
       const priceMatch = selectedPrices.length === 0 || selectedPrices.some(range => {
         if (range === "Under ₹500") return p.price < 500;
         if (range === "₹500 - ₹1000") return p.price >= 500 && p.price <= 1000;
@@ -56,13 +37,13 @@ const Planter = ({ addToCart }) => {
         return true;
       });
 
-      return catMatch && priceMatch;
+      return isPlanterOrPot && catMatch && priceMatch;
     }).sort((a, b) => {
       if (sortBy === "Price: Low to High") return a.price - b.price;
       if (sortBy === "Price: High to Low") return b.price - a.price;
       return 0;
     });
-  }, [allPlanters, selectedCategories, selectedPrices, sortBy]);
+  }, [inventory, selectedCategories, selectedPrices, sortBy]);
 
   const handlePriceChange = (range) => {
     setSelectedPrices(prev => 
@@ -90,6 +71,12 @@ const Planter = ({ addToCart }) => {
       </AnimatePresence>
 
       <main className="max-w-7xl mx-auto px-6 pt-38">
+        {/* Page Header */}
+        <div className="mb-10">
+          <h1 className="text-4xl font-black text-slate-900">Pots & Planters</h1>
+          <p className="text-slate-500 mt-2">Find the perfect home for your plants.</p>
+        </div>
+
         <div className="flex flex-col lg:flex-row gap-12">
           
           {/* SIDEBAR WITH PRICING RANGE */}
@@ -133,22 +120,29 @@ const Planter = ({ addToCart }) => {
               </select>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-              {filteredPlanters.map((item) => (
-                <motion.div layout key={item.id} className="border rounded-[2.5rem] p-4 group hover:shadow-2xl transition-all">
-                  <div className="aspect-square overflow-hidden rounded-3xl bg-slate-100 mb-4">
-                    <img src={item.img} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
-                  </div>
-                  <h3 className="font-bold text-slate-800">{item.name}</h3>
-                  <div className="flex items-center justify-between mt-4">
-                    <p className="text-2xl font-black text-slate-900">₹{item.price}</p>
-                    <button onClick={() => handleAddToCart(item)} className="bg-slate-900 text-white p-3 rounded-2xl hover:bg-green-700 transition-all shadow-lg active:scale-90">
-                      <ShoppingCart size={20} />
-                    </button>
-                  </div>
-                </motion.div>
-              ))}
-            </div>
+            {filteredPlanters.length === 0 ? (
+              <div className="text-center py-20 bg-slate-50 rounded-[3rem]">
+                <p className="text-slate-400 font-bold italic">Abhi is category mein koi products nahi hain.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                {filteredPlanters.map((item) => (
+                  <motion.div layout key={item._id || item.id} className="border rounded-[2.5rem] p-4 group hover:shadow-2xl transition-all">
+                    <div className="aspect-square overflow-hidden rounded-3xl bg-slate-100 mb-4">
+                      {/* Note: Check kariye aapke DB mein image ki field ka naam 'image' hai ya 'img' */}
+                      <img src={item.image || item.img} alt={item.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                    </div>
+                    <h3 className="font-bold text-slate-800">{item.name}</h3>
+                    <div className="flex items-center justify-between mt-4">
+                      <p className="text-2xl font-black text-slate-900">₹{item.price}</p>
+                      <button onClick={() => handleAddToCart(item)} className="bg-slate-900 text-white p-3 rounded-2xl hover:bg-green-700 transition-all shadow-lg active:scale-90">
+                        <ShoppingCart size={20} />
+                      </button>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </main>

@@ -1,245 +1,541 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from "react";
+import axios from "axios";
 import { 
-  LayoutDashboard, Package, Users, Settings, Plus, Search, 
-  TrendingUp, X, Leaf, Trash2, Image as ImageIcon, 
-  ExternalLink, ShoppingBag, CreditCard, ShieldCheck, Bell, Activity
-} from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+  LayoutDashboard, ShoppingBag, Users, TrendingUp, Settings, 
+  Plus, Search, Trash2, Edit3, X, Leaf, Package, Activity,
+  ArrowUpRight, Database, Globe, Bell, Filter, Download, Clock, Phone, MapPin
+} from "lucide-react";
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
 
-const AdminDashboard = ({ inventory, setInventory }) => {
-  const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('Dashboard');
-  const [searchQuery, setSearchQuery] = useState("");
+const AdminDashboard = ({ inventory = [], setInventory }) => {
+  const [activeTab, setActiveTab] = useState("Dashboard");
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [newPlant, setNewPlant] = useState({ name: '', price: '', stock: '', category: 'Indoor', image: '' });
+  const [editingId, setEditingId] = useState(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterCategory, setFilterCategory] = useState("All");
+  
+  // New State for Orders
+  const [orders, setOrders] = useState([]);
 
-  const totalValue = inventory.reduce((acc, curr) => acc + (Number(curr.price) * Number(curr.stock)), 0);
+  const [newPlant, setNewPlant] = useState({
+    name: "", price: "", stock: "", category: "Plants",
+    image: "", description: ""
+  });
 
-  // --- 1. DASHBOARD VIEW (Professional Analytics Style) ---
-  const DashboardView = () => (
-    <div className="space-y-8 animate-in fade-in duration-500">
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-gray-900 text-white p-6 rounded-[2rem] shadow-xl">
-           <div className="p-3 bg-green-500 w-fit rounded-xl mb-4"><TrendingUp size={20}/></div>
-           <p className="text-gray-400 text-[10px] font-black uppercase tracking-widest">Total Valuation</p>
-           <h3 className="text-2xl font-black italic">₹{totalValue.toLocaleString()}</h3>
-        </div>
-        <div className="bg-white p-6 rounded-[2rem] border border-gray-100 shadow-sm">
-           <div className="p-3 bg-blue-50 text-blue-600 w-fit rounded-xl mb-4"><Package size={20}/></div>
-           <p className="text-gray-400 text-[10px] font-black uppercase tracking-widest">Stock Units</p>
-           <h3 className="text-2xl font-black">{inventory.reduce((a, b) => a + Number(b.stock), 0)}</h3>
-        </div>
-        <div className="bg-white p-6 rounded-[2rem] border border-gray-100 shadow-sm">
-           <div className="p-3 bg-purple-50 text-purple-600 w-fit rounded-xl mb-4"><Users size={20}/></div>
-           <p className="text-gray-400 text-[10px] font-black uppercase tracking-widest">Active Users</p>
-           <h3 className="text-2xl font-black">1,284</h3>
-        </div>
-        <div className="bg-white p-6 rounded-[2rem] border border-gray-100 shadow-sm">
-           <div className="p-3 bg-orange-50 text-orange-600 w-fit rounded-xl mb-4"><Activity size={20}/></div>
-           <p className="text-gray-400 text-[10px] font-black uppercase tracking-widest">System Load</p>
-           <h3 className="text-2xl font-black">14%</h3>
-        </div>
-      </div>
+  const categories = [
+    "Plants", "Gardening", "Seeds", "Bulbs", "Planters", 
+    "Soil & Fertilizer", "Pebbles", "Accessories", "Gifts", 
+    "Indoor", "Outdoor", "Offers"
+  ];
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-         <div className="lg:col-span-2 bg-white p-8 rounded-[3rem] border border-gray-100 shadow-sm">
-            <h4 className="font-black uppercase italic mb-6">Recent <span className="text-green-600">Performance</span></h4>
-            <div className="h-48 bg-gray-50 rounded-3xl flex items-end justify-between p-6 gap-2">
-               {[40, 70, 45, 90, 65, 80, 95].map((h, i) => (
-                 <div key={i} style={{height: `${h}%`}} className="w-full bg-green-200 rounded-t-lg hover:bg-green-500 transition-all cursor-pointer"></div>
-               ))}
-            </div>
-         </div>
-         <div className="bg-green-600 p-8 rounded-[3rem] text-white relative overflow-hidden">
-            <h4 className="text-2xl font-black uppercase italic leading-tight mb-4">Inventory <br/>Optimization</h4>
-            <p className="text-green-100 text-xs font-medium mb-6">Automated restocking is currently enabled for medicinal category.</p>
-            <button className="bg-white text-green-600 px-6 py-3 rounded-2xl font-black text-[10px] uppercase">Configure</button>
-            <Leaf className="absolute -bottom-4 -right-4 opacity-20" size={150} />
-         </div>
-      </div>
-    </div>
-  );
-
-  // --- 2. INVENTORY VIEW (Data-Heavy Table Style) ---
-  const InventoryView = () => {
-    const filtered = inventory.filter(i => i.name.toLowerCase().includes(searchQuery.toLowerCase()));
-    return (
-      <div className="animate-in slide-in-from-right-8 duration-500 space-y-6">
-        <div className="flex justify-between items-center bg-white p-4 rounded-3xl shadow-sm border border-gray-100">
-           <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-300" size={18} />
-              <input type="text" placeholder="Search SKU..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full pl-12 pr-4 py-3 bg-transparent outline-none font-bold text-sm" />
-           </div>
-           <button onClick={() => setIsModalOpen(true)} className="bg-gray-900 text-white px-6 py-3 rounded-2xl font-black text-[10px] uppercase flex items-center gap-2 hover:bg-green-600 transition-all">
-             <Plus size={16}/> Add Product
-           </button>
-        </div>
-        <div className="bg-white rounded-[2.5rem] border border-gray-100 overflow-hidden shadow-sm">
-           <table className="w-full text-left">
-              <thead className="bg-gray-50/50">
-                <tr className="text-gray-400 text-[10px] font-black uppercase tracking-tighter">
-                  <th className="p-6">Thumbnail</th>
-                  <th className="p-6">Product Name</th>
-                  <th className="p-6">Category</th>
-                  <th className="p-6">Pricing</th>
-                  <th className="p-6">Stock Status</th>
-                  <th className="p-6 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50">
-                {filtered.map(item => (
-                  <tr key={item.id} className="hover:bg-gray-50/50 transition-colors">
-                    <td className="p-6"><img src={item.image} className="w-12 h-12 rounded-xl object-cover shadow-sm" alt=""/></td>
-                    <td className="p-6 font-bold text-gray-900">{item.name}</td>
-                    <td className="p-6"><span className="px-3 py-1 bg-gray-100 rounded-full text-[9px] font-black uppercase text-gray-400">{item.category}</span></td>
-                    <td className="p-6 font-black text-green-600 italic">₹{item.price}</td>
-                    <td className="p-6">
-                      <div className="flex items-center gap-2">
-                         <div className={`w-2 h-2 rounded-full ${item.stock < 5 ? 'bg-red-500 animate-pulse' : 'bg-green-500'}`}></div>
-                         <span className="text-xs font-bold text-gray-600">{item.stock} left</span>
-                      </div>
-                    </td>
-                    <td className="p-6 text-right"><button onClick={() => deletePlant(item.id)} className="text-gray-300 hover:text-red-500 p-2"><Trash2 size={18}/></button></td>
-                  </tr>
-                ))}
-              </tbody>
-           </table>
-        </div>
-      </div>
-    );
+  const fetchItems = async () => {
+    try {
+      const res = await axios.get("http://localhost:5000/api/products");
+      if(setInventory) setInventory(res.data);
+    } catch (err) { console.error("Database connection failed", err); }
   };
 
-  // --- 3. CUSTOMERS VIEW (User List Style) ---
-  const CustomersView = () => (
-    <div className="animate-in fade-in duration-500 space-y-6">
-       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {[
-            { name: "Rahul Sharma", email: "rahul@example.com", orders: 12, spent: "₹4,200" },
-            { name: "Priya Patel", email: "priya@example.com", orders: 5, spent: "₹1,850" },
-            { name: "Amit Verma", email: "amit@example.com", orders: 28, spent: "₹15,400" },
-          ].map((user, i) => (
-            <div key={i} className="bg-white p-6 rounded-[2.5rem] border border-gray-100 shadow-sm flex items-center justify-between">
-               <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 bg-gray-900 text-white rounded-2xl flex items-center justify-center font-black">{user.name[0]}</div>
-                  <div><p className="font-black text-sm">{user.name}</p><p className="text-[10px] text-gray-400 font-bold uppercase">{user.email}</p></div>
-               </div>
-               <div className="text-right"><p className="font-black text-green-600">{user.spent}</p><p className="text-[9px] font-bold text-gray-300 uppercase">{user.orders} Orders</p></div>
-            </div>
-          ))}
-       </div>
-    </div>
-  );
+  // Logic to fetch orders from LocalStorage (or API later)
+  const fetchOrders = () => {
+    const savedOrders = JSON.parse(localStorage.getItem("nurseryOrders") || "[]");
+    setOrders(savedOrders);
+  };
 
-  // --- 4. SETTINGS VIEW (Control Panel Style) ---
-  const SettingsView = () => (
-    <div className="animate-in zoom-in-95 duration-500 max-w-3xl">
-       <div className="bg-white rounded-[3.5rem] shadow-sm border border-gray-100 overflow-hidden">
-          <div className="p-12 space-y-8">
-             <div className="flex items-center gap-6">
-                <div className="w-20 h-20 bg-gray-100 rounded-[2.5rem] flex items-center justify-center text-gray-400 border-4 border-white shadow-lg"><ImageIcon size={30}/></div>
-                <div><h3 className="text-xl font-black uppercase italic tracking-tighter">Admin <span className="text-green-600">Profile</span></h3><p className="text-xs text-gray-400 font-bold uppercase">Store Manager Access</p></div>
-             </div>
-             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-6 bg-gray-50 rounded-3xl"><label className="text-[9px] font-black text-gray-300 uppercase block mb-2">Display Currency</label><div className="flex items-center gap-2 font-black text-sm"><CreditCard size={16} className="text-green-600"/> INR (₹)</div></div>
-                <div className="p-6 bg-gray-50 rounded-3xl"><label className="text-[9px] font-black text-gray-300 uppercase block mb-2">System Language</label><div className="flex items-center gap-2 font-black text-sm"><Activity size={16} className="text-blue-600"/> English (Global)</div></div>
-             </div>
-             <div className="p-8 border-2 border-dashed border-gray-100 rounded-[2.5rem] space-y-4">
-                <div className="flex items-center justify-between"><div className="flex items-center gap-3"><Bell size={18} className="text-orange-500"/><span className="font-bold text-sm">Low Stock Notifications</span></div><div className="w-10 h-5 bg-green-500 rounded-full relative"><div className="absolute right-1 top-1 w-3 h-3 bg-white rounded-full"></div></div></div>
-                <div className="flex items-center justify-between"><div className="flex items-center gap-3"><ShieldCheck size={18} className="text-blue-500"/><span className="font-bold text-sm">Two-Factor Authentication</span></div><div className="w-10 h-5 bg-gray-200 rounded-full relative"><div className="absolute left-1 top-1 w-3 h-3 bg-white rounded-full"></div></div></div>
-             </div>
-             <button className="w-full py-5 bg-gray-900 text-white rounded-3xl font-black uppercase tracking-[0.2em] text-[10px] hover:bg-green-600 transition-all shadow-xl shadow-gray-200">Save Configuration</button>
-          </div>
-       </div>
-    </div>
-  );
+  useEffect(() => {
+    fetchItems();
+    fetchOrders();
+    // Refresh orders every 30 seconds for live feel
+    const interval = setInterval(fetchOrders, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const chartData = useMemo(() => {
+    if (!inventory.length) return [];
+    return inventory.slice(0, 8).map(item => ({
+      name: item.name ? item.name.substring(0, 8) : "N/A",
+      stock: Number(item.countInStock) || 0,
+      value: (Number(item.price) * (Number(item.countInStock) || 0)) / 100
+    }));
+  }, [inventory]);
+
+  const stats = useMemo(() => ({
+    totalValue: inventory.reduce((sum, item) => sum + (Number(item.price || 0) * (Number(item.countInStock || 0))), 0),
+    lowStock: inventory.filter(item => (Number(item.countInStock) || 0) < 5).length,
+    totalItems: inventory.length,
+    pendingOrders: orders.length, // Added pending orders stat
+    avgPrice: inventory.length ? (inventory.reduce((sum, i) => sum + Number(i.price || 0), 0) / inventory.length).toFixed(0) : 0
+  }), [inventory, orders]);
+
+  const deletePlant = async (id) => {
+    if(!window.confirm("Bhai, kya aap sure ho? Ye product permanently udd jayega!")) return;
+    try {
+      await axios.delete(`http://localhost:5000/api/products/${id}`);
+      fetchItems();
+    } catch (err) { alert("Delete error!"); }
+  };
+
+  const deleteOrder = (index) => {
+    if(!window.confirm("Order clear kar dein?")) return;
+    const updatedOrders = orders.filter((_, i) => i !== index);
+    localStorage.setItem("nurseryOrders", JSON.stringify(updatedOrders));
+    setOrders(updatedOrders);
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const payload = { 
+      name: newPlant.name.trim(),
+      price: Number(newPlant.price), 
+      countInStock: Number(newPlant.stock),
+      category: newPlant.category,
+      image: newPlant.image.trim(),
+      description: newPlant.description.trim()
+    };
+    
+    try {
+      if (editingId) {
+        await axios.put(`http://localhost:5000/api/products/${editingId}`, payload);
+      } else {
+        await axios.post("http://localhost:5000/api/products", payload);
+      }
+      setIsModalOpen(false);
+      setEditingId(null);
+      setNewPlant({ name: "", price: "", stock: "", category: "Plants", image: "", description: "" });
+      fetchItems();
+    } catch (err) { 
+      console.error(err);
+      alert("Transaction Failed: Check Console"); 
+    }
+  };
+
+  const handleEdit = (item) => {
+    setEditingId(item._id);
+    setNewPlant({
+      name: item.name,
+      price: item.price,
+      stock: item.countInStock || item.stock,
+      category: item.category,
+      image: item.image,
+      description: item.description
+    });
+    setIsModalOpen(true);
+  };
+
+  const filteredData = inventory.filter(item => {
+    const matchesSearch = item.name?.toLowerCase().includes(searchQuery.toLowerCase());
+    const itemCat = item.category?.trim().toLowerCase();
+    const filterCat = filterCategory.trim().toLowerCase();
+    const matchesCat = filterCategory === "All" || itemCat === filterCat;
+    return matchesSearch && matchesCat;
+  });
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex font-sans">
-      
-      {/* --- SIDEBAR --- */}
-      <aside className="w-72 bg-white border-r border-gray-100 hidden lg:flex flex-col p-8 sticky top-0 h-screen">
-        <div className="flex items-center gap-3 mb-16 cursor-pointer" onClick={() => navigate('/')}>
-          <div className="w-10 h-10 bg-green-600 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-green-200"><Package size={20} /></div>
-          <span className="text-xl font-black uppercase tracking-tighter italic">Nursery<span className="text-green-600">HQ</span></span>
+    <div style={styles.container}>
+      <aside style={styles.sidebar}>
+        <div style={styles.logoArea}>
+          <div style={styles.logoIcon}><Leaf size={24} color="#10b981" fill="#10b981" /></div>
+          <div>
+             <h2 style={styles.logoText}>Nursery<span style={{color: '#10b981'}}>OS</span></h2>
+             <p style={styles.logoSubText}>SYSTEM CONTROL v3.5</p>
+          </div>
         </div>
 
-        <nav className="space-y-2 flex-1">
+        <nav style={styles.nav}>
           {[
-            { id: 'Dashboard', icon: <LayoutDashboard size={20}/> },
-            { id: 'Inventory', icon: <ShoppingBag size={20}/> },
-            { id: 'Customers', icon: <Users size={20}/> },
-            { id: 'Settings', icon: <Settings size={20}/> }
+            { id: "Dashboard", icon: LayoutDashboard },
+            { id: "Inventory", icon: ShoppingBag },
+            { id: "Orders", icon: Bell }, // New Orders Tab
+            { id: "Analytics", icon: TrendingUp },
+            { id: "Settings", icon: Settings }
           ].map((item) => (
-            <button
+            <button 
               key={item.id}
               onClick={() => setActiveTab(item.id)}
-              className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl font-black text-xs uppercase tracking-widest transition-all ${
-                activeTab === item.id ? 'bg-gray-900 text-white shadow-2xl' : 'text-gray-400 hover:bg-gray-50'
-              }`}
+              style={{
+                ...styles.navItem,
+                backgroundColor: activeTab === item.id ? "rgba(16, 185, 129, 0.15)" : "transparent",
+                color: activeTab === item.id ? "#10b981" : "#94a3b8"
+              }}
             >
-              {item.icon} {item.id}
+              <item.icon size={20} />
+              <span style={{fontWeight: '700'}}>{item.id}</span>
+              {item.id === "Orders" && orders.length > 0 && (
+                <div style={styles.orderBadge}>{orders.length}</div>
+              )}
+              {activeTab === item.id && <div style={styles.activeIndicator}></div>}
             </button>
           ))}
         </nav>
 
-        <button onClick={() => navigate('/')} className="mt-auto flex items-center gap-4 px-5 py-4 rounded-2xl font-black text-xs uppercase tracking-widest text-red-400 hover:bg-red-50">
-          <ExternalLink size={20} /> Live Shop
-        </button>
+        <div style={styles.sidebarCard}>
+           <div style={{display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px'}}>
+              <div className="pulse-dot"></div>
+              <span style={{fontSize: '11px', color: '#10b981', fontWeight: '900', letterSpacing: '1px'}}>LIVE SERVER</span>
+           </div>
+           <p style={{fontSize: '10px', color: '#64748b', margin: 0}}>Uptime: 142h 12m</p>
+        </div>
       </aside>
 
-      {/* --- MAIN CONTENT AREA --- */}
-      <main className="flex-1 p-8 lg:p-14 overflow-y-auto">
-        <header className="mb-12 flex justify-between items-end">
-           <div>
-              <p className="text-[10px] font-black text-green-600 uppercase tracking-[0.3em] mb-2">Internal Management</p>
-              <h1 className="text-4xl font-black text-gray-900 uppercase italic leading-none">{activeTab}</h1>
-           </div>
-           <div className="text-right hidden md:block">
-              <p className="text-xs font-black text-gray-900">Admin Console v2.0</p>
-              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">System Status: Online</p>
-           </div>
+      <main style={styles.main}>
+        <header style={styles.header}>
+          <div>
+            <h1 style={styles.mainTitle}>{activeTab} <span style={{fontSize: '18px', color: '#10b981', fontStyle: 'normal'}}>Insights</span></h1>
+          </div>
+          
+          <div style={styles.headerActions}>
+            <div style={styles.searchBox}>
+              <Search size={18} color="#64748b" />
+              <input 
+                placeholder="Search assets..." 
+                style={styles.searchInput}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+            <button onClick={() => { setIsModalOpen(true); setEditingId(null); }} style={styles.addButton}>
+              <Plus size={20} strokeWidth={3} /> NEW ASSET
+            </button>
+          </div>
         </header>
 
-        {/* --- DYNAMIC RENDERING --- */}
-        {activeTab === 'Dashboard' && <DashboardView />}
-        {activeTab === 'Inventory' && <InventoryView />}
-        {activeTab === 'Customers' && <CustomersView />}
-        {activeTab === 'Settings' && <SettingsView />}
+        {activeTab === "Dashboard" && (
+          <div style={{display: 'flex', flexDirection: 'column', gap: '40px'}}>
+            <div style={styles.grid}>
+              <div style={styles.statCard}>
+                <div style={{...styles.iconBox, backgroundColor: 'rgba(16, 185, 129, 0.1)', color: '#10b981'}}><TrendingUp /></div>
+                <p style={styles.statLabel}>Total Valuation</p>
+                <h3 style={styles.statValue}>₹{stats.totalValue.toLocaleString()}</h3>
+                <span style={styles.growthTag}><ArrowUpRight size={12}/> Live</span>
+              </div>
+              
+              {/* Updated Middle Card for Orders */}
+              <div style={{...styles.statCard, cursor: 'pointer'}} onClick={() => setActiveTab("Orders")}>
+                <div style={{...styles.iconBox, backgroundColor: 'rgba(255, 193, 7, 0.1)', color: '#ffc107'}}><Bell /></div>
+                <p style={styles.statLabel}>New Leads / Orders</p>
+                <h3 style={styles.statValue}>{stats.pendingOrders} <span style={{fontSize: '14px', color: '#64748b'}}>Waitlist</span></h3>
+              </div>
 
+              <div style={styles.statCard}>
+                <div style={{...styles.iconBox, backgroundColor: 'rgba(59, 130, 246, 0.1)', color: '#3b82f6'}}><Package /></div>
+                <p style={styles.statLabel}>Catalog Size</p>
+                <h3 style={styles.statValue}>{stats.totalItems}</h3>
+              </div>
+            </div>
+
+            <div style={styles.graphContainer}>
+                <div style={{marginBottom: '30px', display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
+                    <h4 style={{margin: 0, fontWeight: '900', fontSize: '20px', italic: 'true'}}>INVENTORY <span style={{color: '#10b981'}}>TRAJECTORY</span></h4>
+                    <div style={{display: 'flex', gap: '10px'}}>
+                        <div style={{display: 'flex', alignItems: 'center', gap: '5px'}}><div style={{width: 10, height: 10, borderRadius: '50%', background: '#10b981'}}></div><span style={{fontSize: '10px', fontWeight: '800'}}>STOCK</span></div>
+                        <div style={{display: 'flex', alignItems: 'center', gap: '5px'}}><div style={{width: 10, height: 10, borderRadius: '50%', background: '#3b82f6'}}></div><span style={{fontSize: '10px', fontWeight: '800'}}>VALUE</span></div>
+                    </div>
+                </div>
+                <div style={{height: '350px', width: '100%'}}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={chartData}>
+                      <defs>
+                        <linearGradient id="colorStock" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
+                          <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                      <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fontSize: 10, fontWeight: 'bold', fill: '#94a3b8'}} />
+                      <YAxis hide />
+                      <Tooltip contentStyle={{borderRadius: '15px', border: 'none', boxShadow: '0 10px 25px rgba(0,0,0,0.1)'}} />
+                      <Area type="monotone" dataKey="stock" stroke="#10b981" strokeWidth={3} fillOpacity={1} fill="url(#colorStock)" />
+                      <Area type="monotone" dataKey="value" stroke="#3b82f6" strokeWidth={3} fill="transparent" />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === "Inventory" && (
+          <div style={styles.tableCard}>
+            <div style={styles.tableToolbar}>
+                <div style={{display: 'flex', gap: '8px', flexWrap: 'wrap'}}>
+                   {["All", ...categories].map(cat => (
+                     <button 
+                        key={cat} 
+                        onClick={() => setFilterCategory(cat)}
+                        style={{
+                            ...styles.filterTab,
+                            backgroundColor: filterCategory === cat ? '#10b981' : '#f8fafc',
+                            color: filterCategory === cat ? '#fff' : '#64748b'
+                        }}
+                     >
+                       {cat}
+                     </button>
+                   ))}
+                </div>
+            </div>
+            
+            <table style={styles.table}>
+              <thead>
+                <tr style={styles.tableHeadRow}>
+                  <th style={styles.th}>ASSET</th>
+                  <th style={styles.th}>CATEGORY</th>
+                  <th style={styles.th}>FINANCIALS</th>
+                  <th style={styles.th}>AVAILABILITY</th>
+                  <th style={{...styles.th, textAlign: 'right'}}>ACTIONS</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredData.length > 0 ? filteredData.map((item) => (
+                  <tr key={item._id} className="table-row">
+                    <td style={styles.td}>
+                      <div style={{display: 'flex', alignItems: 'center', gap: '15px'}}>
+                        <img src={item.image} style={styles.itemThumb} alt="" onError={(e) => {e.target.src="https://via.placeholder.com/65"}} />
+                        <div>
+                          <p style={styles.itemName}>{item.name}</p>
+                          <p style={styles.itemDesc}>ID: {item._id?.substring(0, 8)}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td style={styles.td}><span style={styles.catTag}>{item.category}</span></td>
+                    <td style={{...styles.td, fontWeight: '900', color: '#0f172a'}}>₹{item.price}</td>
+                    <td style={styles.td}>
+                      <div style={{display: 'flex', alignItems: 'center', gap: '8px'}}>
+                        <div style={{...styles.stockIndicator, backgroundColor: Number(item.countInStock) < 5 ? '#ef4444' : '#10b981'}}></div>
+                        <span style={{fontWeight: '800', fontSize: '13px', color: Number(item.countInStock) < 5 ? '#ef4444' : '#1e293b'}}>
+                            {item.countInStock || 0} Units
+                        </span>
+                      </div>
+                    </td>
+                    <td style={{...styles.td, textAlign: 'right'}}>
+                      <button onClick={() => handleEdit(item)} style={styles.actionBtn}><Edit3 size={18} /></button>
+                      <button onClick={() => deletePlant(item._id)} style={{...styles.actionBtn, color: '#ef4444'}}><Trash2 size={18} /></button>
+                    </td>
+                  </tr>
+                )) : (
+                  <tr><td colSpan="5" style={{...styles.td, textAlign: 'center', padding: '50px', color: '#64748b'}}>Bhai, is category mein koi data nahi hai. Naya product add karo!</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+       {/* --- NEW ORDERS SECTION (FIXED MAPPING) --- */}
+       {activeTab === "Orders" && (
+          <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: '25px'}}>
+            {orders.length > 0 ? orders.map((order, idx) => (
+              <div key={idx} style={styles.orderCard}>
+                <div style={styles.orderCardHeader}>
+                  <div style={styles.orderBadgeStatus}>NEW ORDER</div>
+                  <button onClick={() => deleteOrder(idx)} style={styles.orderDeleteBtn}><X size={16}/></button>
+                </div>
+                
+                <div style={{marginBottom: '20px'}}>
+                  {/* FIX: customerName check */}
+                  <h3 style={{fontSize: '20px', fontWeight: '900', margin: '0 0 5px 0'}}>
+                    {order.customerName || order.name || "Unknown Customer"}
+                  </h3>
+                  <div style={{display: 'flex', alignItems: 'center', gap: '8px', color: '#10b981', fontWeight: '700'}}>
+                    <Phone size={14}/> {order.phone}
+                  </div>
+                  {order.email && <p style={{fontSize: '11px', color: '#64748b', marginTop: '4px'}}>{order.email}</p>}
+                </div>
+
+                <div style={styles.orderItemsList}>
+                  {order.items && order.items.map((it, i) => (
+                    <div key={i} style={styles.orderItemRow}>
+                      {/* FIX: quantity aur price calculation */}
+                      <span>{it.productName || it.name} x {it.quantity || it.qty || 1}</span>
+                      <span style={{fontWeight: '900'}}>
+                        ₹{Number(it.price || 0) * Number(it.quantity || it.qty || 1)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <div style={styles.orderTotalRow}>
+                  <span>TOTAL AMOUNT</span>
+                  {/* FIX: totalAmount check */}
+                  <span style={{fontSize: '20px', color: '#10b981'}}>
+                    ₹{Number(order.totalAmount || order.total || 0)}
+                  </span>
+                </div>
+
+                <div style={styles.orderAddress}>
+                  <MapPin size={14} style={{marginTop: '3px'}}/>
+                  <span>{order.address} {order.pincode && `(${order.pincode})`}</span>
+                </div>
+                
+                <button 
+                  onClick={() => window.open(`https://wa.me/91${order.phone}?text=Hello ${order.customerName || order.name}, Your order is confirmed!`, '_blank')} 
+                  style={styles.whatsappBtn}
+                >
+                  CONTACT CUSTOMER
+                </button>
+              </div>
+            )) : (
+              <div style={{gridColumn: '1/-1', textAlign: 'center', padding: '100px', backgroundColor: '#fff', borderRadius: '45px'}}>
+                <Clock size={48} color="#cbd5e1" style={{marginBottom: '20px'}}/>
+                <h2 style={{color: '#64748b'}}>Abhi koi naya order nahi aaya hai!</h2>
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === "Analytics" && (
+            <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '30px'}}>
+                <div style={styles.graphContainer}>
+                    <h4 style={{marginBottom: '25px', fontWeight: '900', fontSize: '18px'}}>PRICE DISTRIBUTION</h4>
+                    <div style={{height: '300px'}}>
+                        <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={chartData}>
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                                <XAxis dataKey="name" axisLine={false} tickLine={false} />
+                                <Tooltip cursor={{fill: '#f8fafc'}} />
+                                <Bar dataKey="value" fill="#3b82f6" radius={[10, 10, 0, 0]} barSize={40} />
+                            </BarChart>
+                        </ResponsiveContainer>
+                    </div>
+                </div>
+                <div style={styles.graphContainer}>
+                    <h4 style={{marginBottom: '25px', fontWeight: '900', fontSize: '18px'}}>CATEGORY RATIO</h4>
+                    <div style={{display: 'flex', flexDirection: 'column', gap: '20px'}}>
+                        {categories.map(c => {
+                            const count = inventory.filter(i => i.category === c).length;
+                            const perc = (count / (inventory.length || 1)) * 100;
+                            return (
+                                <div key={c}>
+                                    <div style={{display: 'flex', justifyContent: 'space-between', marginBottom: '8px'}}>
+                                        <span style={{fontSize: '12px', fontWeight: '800'}}>{c}</span>
+                                        <span style={{fontSize: '12px', fontWeight: '800'}}>{perc.toFixed(0)}%</span>
+                                    </div>
+                                    <div style={{width: '100%', height: '10px', background: '#f1f5f9', borderRadius: '10px', overflow: 'hidden'}}>
+                                        <div style={{width: `${perc}%`, height: '100%', background: '#10b981'}}></div>
+                                    </div>
+                                </div>
+                            )
+                        })}
+                    </div>
+                </div>
+            </div>
+        )}
       </main>
 
-      {/* --- ADD MODAL (Only for Inventory) --- */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-md" onClick={() => setIsModalOpen(false)}></div>
-          <form onSubmit={(e) => {
-            e.preventDefault();
-            const plantData = { ...newPlant, id: Date.now(), price: Number(newPlant.price), stock: Number(newPlant.stock), image: newPlant.image || "https://images.unsplash.com/photo-1585336139118-b31920ad0d1c?w=500" };
-            setInventory([plantData, ...inventory]);
-            setIsModalOpen(false);
-            setNewPlant({ name: '', price: '', stock: '', category: 'Indoor', image: '' });
-          }} className="relative bg-white w-full max-w-lg rounded-[3.5rem] shadow-2xl overflow-hidden animate-in zoom-in duration-300">
-            <div className="bg-gray-900 p-10 text-white flex justify-between items-center">
-                <h2 className="text-2xl font-black uppercase italic tracking-tighter">Add <span className="text-green-500">Catalog</span></h2>
-                <button type="button" onClick={() => setIsModalOpen(false)}><X/></button>
-            </div>
-            <div className="p-10 space-y-4">
-               <input required type="text" value={newPlant.name} onChange={(e) => setNewPlant({...newPlant, name: e.target.value})} className="w-full bg-gray-50 rounded-2xl p-4 outline-none font-bold" placeholder="Plant Name" />
-               <div className="grid grid-cols-2 gap-4">
-                 <input required type="number" value={newPlant.price} onChange={(e) => setNewPlant({...newPlant, price: e.target.value})} className="w-full bg-gray-50 rounded-2xl p-4 outline-none font-bold" placeholder="Price (₹)" />
-                 <input required type="number" value={newPlant.stock} onChange={(e) => setNewPlant({...newPlant, stock: e.target.value})} className="w-full bg-gray-50 rounded-2xl p-4 outline-none font-bold" placeholder="Stock" />
-               </div>
-               <input type="text" value={newPlant.image} onChange={(e) => setNewPlant({...newPlant, image: e.target.value})} className="w-full bg-gray-50 rounded-2xl p-4 outline-none text-xs font-bold" placeholder="Image URL" />
-               <select value={newPlant.category} onChange={(e) => setNewPlant({...newPlant, category: e.target.value})} className="w-full bg-gray-50 rounded-2xl p-4 outline-none font-black uppercase text-[10px] tracking-widest">
-                 <option>Indoor</option><option>Outdoor</option><option>Medicinal</option>
-               </select>
-               <button type="submit" className="w-full bg-green-600 text-white py-5 rounded-[2rem] font-black uppercase tracking-widest shadow-xl">Confirm Entry</button>
-            </div>
-          </form>
+        <div style={styles.modalOverlay}>
+          <div style={styles.modalContent}>
+             <div style={styles.modalHeader}>
+                <h2 style={{fontSize: '26px', fontWeight: '900', italic: 'true'}}>
+                   {editingId ? 'EDIT' : 'ADD'} <span style={{color: '#10b981'}}>ASSET</span>
+                </h2>
+                <button onClick={() => setIsModalOpen(false)} style={styles.closeBtn}><X size={20} color="#64748b" /></button>
+             </div>
+             <form onSubmit={handleSubmit} style={styles.form}>
+                <div style={styles.inputGroup}>
+                  <label style={styles.label}>Product Name</label>
+                  <input required placeholder="e.g. Premium Bonsai" style={styles.input} value={newPlant.name} onChange={(e) => setNewPlant({...newPlant, name: e.target.value})} />
+                  
+                  <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px'}}>
+                    <div>
+                        <label style={styles.label}>Price (₹)</label>
+                        <input required type="number" style={styles.input} value={newPlant.price} onChange={(e) => setNewPlant({...newPlant, price: e.target.value})} />
+                    </div>
+                    <div>
+                        <label style={styles.label}>Stock Quantity</label>
+                        <input required type="number" style={styles.input} value={newPlant.stock} onChange={(e) => setNewPlant({...newPlant, stock: e.target.value})} />
+                    </div>
+                  </div>
+
+                  <label style={styles.label}>Category</label>
+                  <select style={styles.input} value={newPlant.category} onChange={(e) => setNewPlant({...newPlant, category: e.target.value})}>
+                    {categories.map(cat => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                  </select>
+
+                  <label style={styles.label}>Image URL</label>
+                  <input required placeholder="https://..." style={styles.input} value={newPlant.image} onChange={(e) => setNewPlant({...newPlant, image: e.target.value})} />
+
+                  <label style={styles.label}>Description</label>
+                  <textarea 
+                    placeholder="Asset specifications..." 
+                    style={{...styles.input, height: '100px', resize: 'none'}} 
+                    value={newPlant.description} 
+                    onChange={(e) => setNewPlant({...newPlant, description: e.target.value})} 
+                  />
+                </div>
+                <button type="submit" style={styles.submitBtn}>
+                   COMMIT CHANGES
+                </button>
+             </form>
+          </div>
         </div>
       )}
+
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+        * { font-family: 'Plus Jakarta Sans', sans-serif; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .table-row:hover { background: #fbfcfd; transform: scale(1.002); }
+        .pulse-dot { width: 8px; height: 8px; background: #10b981; border-radius: 50%; box-shadow: 0 0 10px #10b981; animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.2); } 100% { opacity: 1; transform: scale(1); } }
+      `}</style>
     </div>
   );
+};
+
+const styles = {
+  container: { display: 'flex', minHeight: '100vh', backgroundColor: '#f8fafc' },
+  sidebar: { width: '300px', backgroundColor: '#0f172a', padding: '40px 30px', display: 'flex', flexDirection: 'column', position: 'sticky', top: 0, height: '100vh', boxSizing: 'border-box' },
+  logoArea: { display: 'flex', alignItems: 'center', gap: '15px', marginBottom: '60px' },
+  logoIcon: { width: '50px', height: '50px', backgroundColor: 'rgba(16,185,129,0.1)', borderRadius: '15px', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  logoText: { color: '#fff', fontSize: '22px', fontWeight: '900', margin: 0, letterSpacing: '-1px' },
+  logoSubText: { color: '#475569', fontSize: '10px', fontWeight: '800', margin: 0, letterSpacing: '2px' },
+  nav: { display: 'flex', flexDirection: 'column', gap: '10px', flex: 1 },
+  navItem: { display: 'flex', alignItems: 'center', gap: '15px', padding: '18px 25px', borderRadius: '20px', border: 'none', cursor: 'pointer', textAlign: 'left', position: 'relative', fontSize: '14px' },
+  orderBadge: { backgroundColor: '#ef4444', color: '#fff', fontSize: '10px', padding: '2px 8px', borderRadius: '10px', fontWeight: '900', marginLeft: 'auto' },
+  activeIndicator: { position: 'absolute', right: '15px', width: '6px', height: '6px', backgroundColor: '#10b981', borderRadius: '50%' },
+  sidebarCard: { backgroundColor: 'rgba(30,41,59,0.4)', padding: '25px', borderRadius: '30px', border: '1px solid rgba(255,255,255,0.05)' },
+  main: { flex: 1, padding: '60px', overflowY: 'auto', boxSizing: 'border-box' },
+  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '60px' },
+  mainTitle: { fontSize: '42px', fontWeight: '900', letterSpacing: '-2px', margin: 0, color: '#0f172a', fontStyle: 'italic', textTransform: 'uppercase' },
+  headerActions: { display: 'flex', gap: '20px' },
+  searchBox: { display: 'flex', alignItems: 'center', gap: '15px', backgroundColor: '#fff', padding: '0 25px', borderRadius: '24px', boxShadow: '0 10px 25px -5px rgba(0,0,0,0.05)' },
+  searchInput: { border: 'none', padding: '18px 0', outline: 'none', fontWeight: '700', fontSize: '14px', width: '300px', background: 'transparent' },
+  addButton: { backgroundColor: '#10b981', color: '#fff', border: 'none', padding: '18px 35px', borderRadius: '24px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px', boxShadow: '0 15px 30px -10px rgba(16,185,129,0.4)' },
+  grid: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '30px' },
+  statCard: { backgroundColor: '#fff', padding: '40px', borderRadius: '45px', boxShadow: '0 15px 35px -10px rgba(0,0,0,0.05)', position: 'relative', overflow: 'hidden' },
+  iconBox: { width: '55px', height: '55px', borderRadius: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '25px' },
+  statLabel: { color: '#64748b', fontSize: '12px', fontWeight: '800', textTransform: 'uppercase', marginBottom: '8px', letterSpacing: '1px' },
+  statValue: { fontSize: '36px', fontWeight: '900', margin: 0, letterSpacing: '-1.5px', color: '#0f172a' },
+  growthTag: { position: 'absolute', top: '40px', right: '40px', backgroundColor: '#f0fdf4', color: '#16a34a', padding: '6px 14px', borderRadius: '12px', fontSize: '11px', fontWeight: '900' },
+  graphContainer: { backgroundColor: '#fff', padding: '40px', borderRadius: '45px', boxShadow: '0 15px 35px -10px rgba(0,0,0,0.05)' },
+  tableCard: { backgroundColor: '#fff', borderRadius: '45px', overflow: 'hidden', boxShadow: '0 15px 35px -10px rgba(0,0,0,0.05)' },
+  tableToolbar: { padding: '30px 40px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #f1f5f9' },
+  filterTab: { border: 'none', padding: '10px 22px', borderRadius: '14px', fontSize: '12px', fontWeight: '800', cursor: 'pointer' },
+  table: { width: '100%', borderCollapse: 'collapse' },
+  th: { padding: '25px 40px', textAlign: 'left', fontSize: '11px', color: '#94a3b8', fontWeight: '900', letterSpacing: '1.5px', textTransform: 'uppercase' },
+  td: { padding: '25px 40px', borderBottom: '1px solid #f8fafc' },
+  itemThumb: { width: '65px', height: '65px', borderRadius: '22px', objectFit: 'cover', boxShadow: '0 10px 20px rgba(0,0,0,0.1)' },
+  itemName: { margin: 0, fontWeight: '800', fontSize: '17px', color: '#0f172a' },
+  itemDesc: { margin: 0, fontSize: '11px', color: '#94a3b8', fontWeight: '600' },
+  catTag: { backgroundColor: '#f1f5f9', padding: '8px 16px', borderRadius: '12px', fontSize: '10px', fontWeight: '900', color: '#475569', textTransform: 'uppercase' },
+  stockIndicator: { width: '10px', height: '10px', borderRadius: '50%' },
+  actionBtn: { border: 'none', background: 'none', padding: '12px', cursor: 'pointer', color: '#cbd5e1' },
+  modalOverlay: { position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(15px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 },
+  modalContent: { backgroundColor: '#fff', width: '100%', maxWidth: '550px', borderRadius: '50px', padding: '50px', boxShadow: '0 30px 60px -15px rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.1)' },
+  modalHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '40px' },
+  closeBtn: { border: 'none', background: '#f1f5f9', width: '50px', height: '50px', borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  label: { fontSize: '11px', fontWeight: '900', color: '#94a3b8', textTransform: 'uppercase', marginBottom: '8px', display: 'block', marginLeft: '10px' },
+  input: { width: '100%', padding: '20px 25px', backgroundColor: '#f8fafc', border: '2px solid transparent', borderRadius: '22px', marginBottom: '25px', outline: 'none', fontWeight: '700', boxSizing: 'border-box', fontSize: '15px' },
+  submitBtn: { width: '100%', padding: '22px', backgroundColor: '#10b981', color: '#fff', border: 'none', borderRadius: '22px', fontWeight: '900', cursor: 'pointer', marginTop: '10px', boxShadow: '0 20px 40px -10px rgba(16,185,129,0.4)', fontSize: '14px', letterSpacing: '1px' },
+  
+  // NEW ORDER STYLES
+  orderCard: { backgroundColor: '#fff', padding: '30px', borderRadius: '35px', boxShadow: '0 15px 35px -10px rgba(0,0,0,0.05)', border: '1px solid #f1f5f9', position: 'relative' },
+  orderCardHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' },
+  orderBadgeStatus: { backgroundColor: '#fffbeb', color: '#d97706', fontSize: '10px', fontWeight: '900', padding: '5px 12px', borderRadius: '10px', border: '1px solid #fef3c7' },
+  orderDeleteBtn: { background: '#fef2f2', border: 'none', color: '#ef4444', padding: '8px', borderRadius: '12px', cursor: 'pointer' },
+  orderItemsList: { backgroundColor: '#f8fafc', padding: '15px', borderRadius: '20px', marginBottom: '20px' },
+  orderItemRow: { display: 'flex', justifyContent: 'space-between', fontSize: '13px', padding: '5px 0', borderBottom: '1px dashed #e2e8f0', color: '#475569' },
+  orderTotalRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: '900', marginBottom: '20px', padding: '0 5px' },
+  orderAddress: { display: 'flex', gap: '8px', fontSize: '12px', color: '#64748b', marginBottom: '25px', lineHeight: '1.5' },
+  whatsappBtn: { width: '100%', padding: '15px', backgroundColor: '#075e54', color: '#fff', border: 'none', borderRadius: '15px', fontWeight: '800', cursor: 'pointer', fontSize: '12px' }
 };
 
 export default AdminDashboard;

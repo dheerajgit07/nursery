@@ -1,24 +1,26 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-const Plant = ({ addToCart }) => {
+// FIXED: inventory prop yahan add kiya hai
+const Plant = ({ inventory = [], addToCart }) => {
   // --- States ---
   const [showTopBtn, setShowTopBtn] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedCategories, setSelectedCategories] = useState([]);
   const [selectedPrices, setSelectedPrices] = useState([]);
   const [sortBy, setSortBy] = useState("Featured");
-  const [notification, setNotification] = useState(null); // Modern Notification State
+  const [notification, setNotification] = useState(null); 
   
   const simillarContainerRef = useRef(null);
   const cardsPerPage = 12;
 
-  // --- 1. Data Logic ---
+  // --- 1. Data Logic (Modified to Merge Admin Data) ---
   const allProducts = useMemo(() => {
     const names = ["Snake Plant", "Aloe Vera", "Peace Lily", "Monstera", "Spider Plant", "Jade", "Bonsai", "Fern", "Calathea", "Pothos"];
     const types = ["Indoor", "Outdoor", "Succulent", "Air Purifier"];
     
-    return Array(120).fill(null).map((_, i) => {
+    // Static Fake Data
+    const staticData = Array(120).fill(null).map((_, i) => {
       const price = 300 + (i * 12) % 2000;
       const plantImageIds = [608512, 707484, 1903965, 3153524, 796667, 4505171, 1022923, 1445416, 3099021, 1084188];
       const imgId = plantImageIds[i % plantImageIds.length];
@@ -35,7 +37,22 @@ const Plant = ({ addToCart }) => {
         discount: "25% OFF"
       };
     });
-  }, []);
+
+    // Admin Data Mapping (New Addition)
+    const adminData = inventory.map(item => ({
+      ...item,
+      // Mapping your Admin fields to match Plant.jsx UI fields
+      id: item.id || Date.now() + Math.random(),
+      img: item.image || item.img || 'https://images.pexels.com/photos/3096024/pexels-photo-3096024.jpeg',
+      type: item.category || "Indoor",
+      oldPrice: item.oldPrice || (item.price + 300),
+      rating: item.rating || "5.0",
+      discount: "NEW"
+    }));
+
+    // Merge: Admin data pehle dikhega
+    return [...adminData, ...staticData];
+  }, [inventory]); // Dependency updated
 
   // --- 2. Filtering & Sorting ---
   const filteredProducts = useMemo(() => {
@@ -63,17 +80,15 @@ const Plant = ({ addToCart }) => {
   const handleAddToCart = (product) => {
     if (typeof addToCart === "function") {
       addToCart(product);
-      
-      // Modern Notification Trigger
       setNotification(`${product.name} added to cart!`);
-      setTimeout(() => setNotification(null), 3000); // 3 sec baad automatically gayab
+      setTimeout(() => setNotification(null), 3000); 
     } else {
       console.error("addToCart function missing!");
     }
   };
 
   useEffect(() => {
-    const handleScroll = () => setShowTopBtn(window.pageYOffset > 300);
+    const handleScroll = () => setShowTopBtn(window.scrollY > 300);
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
@@ -86,7 +101,6 @@ const Plant = ({ addToCart }) => {
   return (
     <div className="bg-white min-h-screen text-gray-800 font-sans selection:bg-green-100 relative mt-26">
       
-      {/* --- MODERN NOTIFICATION POPUP --- */}
       <AnimatePresence>
         {notification && (
           <motion.div 
@@ -106,7 +120,6 @@ const Plant = ({ addToCart }) => {
         )}
       </AnimatePresence>
 
-      {/* Scroll to Top Button */}
       <AnimatePresence>
         {showTopBtn && (
           <motion.button 
@@ -131,7 +144,6 @@ const Plant = ({ addToCart }) => {
         <p className="text-gray-500 mb-10 font-medium">Showing {filteredProducts.length} premium varieties</p>
 
         <div className="flex flex-col lg:flex-row gap-10">
-          {/* Sidebar */}
           <aside className="lg:w-64 space-y-8 bg-gray-50/50 p-6 rounded-[2rem] h-fit sticky top-6 border border-gray-100">
             <div>
               <h4 className="font-black text-xs uppercase tracking-widest text-gray-400 mb-4">Categories</h4>
@@ -164,7 +176,6 @@ const Plant = ({ addToCart }) => {
             </div>
           </aside>
 
-          {/* Grid */}
           <div className="flex-1">
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-8">
               <AnimatePresence mode='popLayout'>

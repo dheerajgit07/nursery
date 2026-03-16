@@ -5,15 +5,37 @@ import {
   Filter, CheckCircle, Droplets 
 } from 'lucide-react';
 
-const Soil = ({ addToCart }) => {
+// FIX: inventory prop add kiya taaki App.jsx se real data aaye
+const Soil = ({ addToCart, inventory = [] }) => {
   const [selectedCategories, setSelectedCategories] = useState([]);
   const [selectedPrices, setSelectedPrices] = useState([]);
   const [sortBy, setSortBy] = useState("Featured");
   const [notification, setNotification] = useState(null);
   const [showTopBtn, setShowTopBtn] = useState(false);
 
-  // 1. Products Data
+  // 1. Products Data Logic (Database + Fallback Dummy)
   const allProducts = useMemo(() => {
+    // Pehle check karein ki Database (inventory) mein "Soil & Fertilizer" ya "Soil" ka data hai?
+    const dbProducts = inventory.filter(item => 
+      item.category?.trim().toLowerCase() === "soil & fertilizer" || 
+      item.category?.trim().toLowerCase() === "soil"
+    );
+
+    // Agar Database mein data hai, toh wahi dikhayein
+    if (dbProducts.length > 0) {
+      return dbProducts.map(p => ({
+        id: p._id || p.id,
+        name: p.name,
+        img: p.image || p.img,
+        price: p.price,
+        oldPrice: p.price + 100,
+        type: p.category,
+        rating: p.rating || "4.5",
+        discount: "20% OFF"
+      }));
+    }
+
+    // AGAR DATABASE KHALI HAI, TOH AAPKA PURANA DUMMY DATA (No changes here)
     const names = ["Organic Vermicompost", "Neem Cake Powder", "Perlite Premium", "NPK Growth Booster", "Cocopeat Block", "Bone Meal Fertilizer"];
     const categories = ["Soil Mix", "Organic", "Chemical", "Additives"];
     const images = [
@@ -27,7 +49,7 @@ const Soil = ({ addToCart }) => {
       const prices = [150, 350, 550, 750, 1200];
       const price = prices[i % prices.length];
       return {
-        id: 3000 + i, // Unique ID for Soil category
+        id: 3000 + i,
         name: `${names[i % names.length]} v.${i + 1}`,
         img: images[i % images.length],
         price: price,
@@ -37,9 +59,9 @@ const Soil = ({ addToCart }) => {
         discount: "20% OFF"
       };
     });
-  }, []);
+  }, [inventory]); // Dependency mein inventory daal di
 
-  // 2. Filter & Sort Logic
+  // 2. Filter & Sort Logic (Remains same as your original)
   const filteredProducts = useMemo(() => {
     return allProducts.filter(p => {
       const catMatch = selectedCategories.length === 0 || selectedCategories.includes(p.type);
@@ -57,14 +79,11 @@ const Soil = ({ addToCart }) => {
     });
   }, [allProducts, selectedCategories, selectedPrices, sortBy]);
 
-  // --- FIX: Add to Cart Handler ---
   const handleAddToCart = (item) => {
     if (addToCart && typeof addToCart === 'function') {
-      addToCart(item); // Parent (App.jsx) ka function call ho raha hai
+      addToCart(item);
       setNotification(`${item.name} added!`);
       setTimeout(() => setNotification(null), 2000);
-    } else {
-      console.error("Error: addToCart function pass nahi ho raha App.jsx se!");
     }
   };
 
@@ -81,7 +100,6 @@ const Soil = ({ addToCart }) => {
   return (
     <div className="bg-white min-h-screen text-slate-800 pb-20 mt-26">
       
-      {/* Toast Notification */}
       <AnimatePresence>
         {notification && (
           <motion.div initial={{ y: -60, opacity: 0 }} animate={{ y: 20, opacity: 1 }} exit={{ y: -60, opacity: 0 }}
@@ -117,7 +135,6 @@ const Soil = ({ addToCart }) => {
         </div>
 
         <div className="flex flex-col lg:flex-row gap-12">
-          {/* Filters Sidebar */}
           <aside className="lg:w-64 space-y-10">
             <div>
               <h4 className="flex items-center gap-2 text-[10px] font-black uppercase text-slate-400 mb-6 border-b pb-2">
@@ -142,7 +159,6 @@ const Soil = ({ addToCart }) => {
             </div>
           </aside>
 
-          {/* Grid */}
           <div className="flex-1">
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-8">
               <AnimatePresence mode="popLayout">

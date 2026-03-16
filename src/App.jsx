@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
+import axios from "axios"; 
 
 // Components
 import Navbar from "./Components/Common/Navbar";
@@ -24,6 +25,10 @@ import AdminLogin from "./pages/AdminLogin";
 import Bulb from "./pages/Bulb";
 import Pebbles from "./pages/Pebbles";
 import Asso from "./pages/Asso";
+
+// FIXED: Kyunki Pots.jsx file exist nahi karti, hum Planter component ko hi 
+// Pots ke liye use karenge bina file import kiye.
+const Pots = Planter; 
 
 const ScrollToTop = () => {
   const { pathname } = useLocation();
@@ -71,27 +76,36 @@ function App() {
     () => localStorage.getItem("isAdminLoggedIn") === "true"
   );
 
-  const [inventory, setInventory] = useState(() => {
-    const saved = localStorage.getItem("nurseryInventory");
-    return saved ? JSON.parse(saved) : [
-      { id: 1, name: "Snake Plant", price: 499, stock: 15, category: "Indoor", image: "https://images.unsplash.com/photo-1585336139118-b31920ad0d1c?w=500" }
-    ];
-  });
+  // --- DATABASE STATE ---
+  const [inventory, setInventory] = useState([]);
+
+  // Fetch from MongoDB
+  const fetchProducts = async () => {
+    try {
+      const res = await axios.get("http://localhost:5000/api/products");
+      console.log("DB Data:", res.data); 
+      setInventory(res.data);
+    } catch (err) {
+      console.error("Fetch Error:", err);
+    }
+  };
 
   useEffect(() => {
-    localStorage.setItem("nurseryInventory", JSON.stringify(inventory));
-    localStorage.setItem("nurseryCart", JSON.stringify(cartItems));
-  }, [inventory, cartItems]);
+    fetchProducts();
+  }, []);
 
-  // FIXED: Improved addToCart to handle both 'id' and 'cartId' consistently
+  useEffect(() => {
+    localStorage.setItem("nurseryCart", JSON.stringify(cartItems));
+  }, [cartItems]);
+
   const addToCart = (product) => {
     setCartItems(prev => {
-      const prodId = product.cartId || product.id;
-      const existingItem = prev.find(item => (item.cartId || item.id) === prodId);
+      const prodId = product._id || product.id;
+      const existingItem = prev.find(item => (item._id || item.id) === prodId);
       
       if (existingItem) {
         return prev.map(item => 
-          (item.cartId || item.id) === prodId 
+          (item._id || item.id) === prodId 
             ? { ...item, qty: (item.qty || 1) + 1 } 
             : item
         );
@@ -105,33 +119,39 @@ function App() {
       <ScrollToTop />
       <LayoutWrapper cartItems={cartItems}>
         <Routes>
-          <Route path="/" element={<PageTransition><Home addToCart={addToCart} /></PageTransition>} />
-          
-          {/* FIXED: Added addToCart prop here! This was missing */}
+          <Route path="/" element={<PageTransition><Home inventory={inventory} addToCart={addToCart} /></PageTransition>} />
           <Route path="/cart" element={<PageTransition><Cart cartItems={cartItems} setCartItems={setCartItems} addToCart={addToCart} /></PageTransition>} />
-          
           <Route path="/offers" element={<PageTransition><Offers inventory={inventory} addToCart={addToCart} /></PageTransition>} />
+          <Route path="/plants" element={<PageTransition><Plant inventory={inventory} addToCart={addToCart} /></PageTransition>} />
+          <Route path="/gardening" element={<PageTransition><Gardining inventory={inventory} addToCart={addToCart} /></PageTransition>} />
+          <Route path="/seeds" element={<PageTransition><Seed inventory={inventory} addToCart={addToCart} /></PageTransition>} />
+          <Route path="/planters" element={<PageTransition><Planter inventory={inventory} addToCart={addToCart} /></PageTransition>} />
+          <Route path="/soil-fertilizer" element={<PageTransition><Soil inventory={inventory} addToCart={addToCart} /></PageTransition>} />
+          
+          {/* Ye ab crash nahi hoga kyunki Pots upar define kar diya hai */}
+          <Route path="/pots" element={<PageTransition><Pots inventory={inventory} addToCart={addToCart} /></PageTransition>} />
+          
+          <Route path="/bulbs" element={<PageTransition><Bulb inventory={inventory} addToCart={addToCart} cartItems={cartItems} setCartItems={setCartItems} /></PageTransition>} />
+          <Route path="/pebbles" element={<PageTransition><Pebbles inventory={inventory} addToCart={addToCart} cartItems={cartItems} setCartItems={setCartItems} /></PageTransition>} />
+          <Route path="/accessories" element={<PageTransition><Asso inventory={inventory} addToCart={addToCart} cartItems={cartItems} setCartItems={setCartItems} /></PageTransition>} />
+          
           <Route path="/rewards" element={<PageTransition><Reward addToCart={addToCart} /></PageTransition>} />
           <Route path="/help" element={<PageTransition><Support /></PageTransition>} />
           <Route path="/orders" element={<PageTransition><Login /></PageTransition>} />
-          
-          <Route path="/gardening" element={<PageTransition><Gardining addToCart={addToCart} /></PageTransition>} />
-          <Route path="/plants" element={<PageTransition><Plant addToCart={addToCart} /></PageTransition>} />
-          <Route path="/seeds" element={<PageTransition><Seed addToCart={addToCart} /></PageTransition>} />
-          <Route path="/planters" element={<PageTransition><Planter addToCart={addToCart} /></PageTransition>} />
           <Route path="/gifts" element={<PageTransition><Gifting addToCart={addToCart} /></PageTransition>} />
-          <Route path="/soil-fertilizer" element={<PageTransition><Soil addToCart={addToCart} /></PageTransition>} />
-          
-          <Route path="/bulbs" element={<PageTransition><Bulb addToCart={addToCart} cartItems={cartItems} setCartItems={setCartItems} /></PageTransition>} />
-          <Route path="/pebbles" element={<PageTransition><Pebbles addToCart={addToCart} cartItems={cartItems} setCartItems={setCartItems} /></PageTransition>} />
-          <Route path="/accessories" element={<PageTransition><Asso addToCart={addToCart} cartItems={cartItems} setCartItems={setCartItems} /></PageTransition>} />
 
           <Route path="/admin-login" element={<AdminLogin setAuth={setIsAdminAuthenticated} />} />
           <Route
             path="/admin"
             element={
               isAdminAuthenticated ? (
-                <PageTransition><AdminDashboard inventory={inventory} setInventory={setInventory} setAuth={setIsAdminAuthenticated} /></PageTransition>
+                <PageTransition>
+                  <AdminDashboard 
+                    inventory={inventory} 
+                    setInventory={setInventory} 
+                    setAuth={setIsAdminAuthenticated} 
+                  />
+                </PageTransition>
               ) : (
                 <Navigate to="/admin-login" replace />
               )
